@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Notes</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 36px 16px; min-height: 100vh;
+            font-family: Arial, sans-serif; background: #f3f6fb; color: #202938;
+        }
+        .container {
+            width: 100%; max-width: 720px; margin: 0 auto; padding: 28px;
+            background: white; border-radius: 16px;
+            box-shadow: 0 8px 28px rgba(20, 40, 80, .09);
+        }
+        h1 { margin: 0 0 8px; color: #172b4d; }
+        .subtitle { color: #687386; margin: 0 0 24px; }
+        textarea {
+            width: 100%; min-height: 120px; resize: vertical; padding: 14px;
+            border: 1px solid #cbd5e1; border-radius: 10px;
+            font: inherit; outline-color: #2878d0;
+        }
+        button {
+            margin-top: 12px; padding: 11px 22px; border: 0; border-radius: 9px;
+            background: #176fc1; color: white; font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover { background: #105b9f; }
+        #message { min-height: 22px; margin: 10px 0; color: #b42318; }
+        h2 { margin-top: 28px; font-size: 20px; }
+        .note {
+            padding: 15px; margin: 12px 0; border: 1px solid #e2e8f0;
+            border-radius: 10px; background: #fbfdff;
+            white-space: pre-wrap; overflow-wrap: anywhere;
+        }
+        .date { display: block; margin-top: 8px; color: #7b8794; font-size: 12px; }
+        .empty { color: #7b8794; }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <h1>Quick Notes</h1>
+        <p class="subtitle">Write your thoughts and save them safely.</p>
+
+        <form id="noteForm">
+            <textarea id="noteText" placeholder="Type your note here..."></textarea>
+            <button type="submit">Save Note</button>
+        </form>
+        <p id="message" role="status"></p>
+
+        <h2>Saved Notes</h2>
+        <section id="notesList" aria-live="polite">
+            <p class="empty">Loading notes...</p>
+        </section>
+    </main>
+
+    <script>
+        const form = document.getElementById("noteForm");
+        const noteText = document.getElementById("noteText");
+        const notesList = document.getElementById("notesList");
+        const message = document.getElementById("message");
+
+        async function loadNotes() {
+            try {
+                const response = await fetch("/notes");
+                if (!response.ok) throw new Error("Could not load notes.");
+                const notes = await response.json();
+                notesList.replaceChildren();
+
+                if (notes.length === 0) {
+                    const empty = document.createElement("p");
+                    empty.className = "empty";
+                    empty.textContent = "No notes yet. Add your first note above.";
+                    notesList.appendChild(empty);
+                    return;
+                }
+
+                notes.forEach(note => {
+                    const card = document.createElement("article");
+                    card.className = "note";
+                    const content = document.createElement("div");
+                    content.textContent = note.text;
+                    const date = document.createElement("small");
+                    date.className = "date";
+                    date.textContent = note.created_at;
+                    card.append(content, date);
+                    notesList.appendChild(card);
+                });
+            } catch (error) {
+                notesList.textContent = error.message;
+            }
+        }
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            message.textContent = "";
+            const text = noteText.value;
+
+            try {
+                const response = await fetch("/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text })
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    message.textContent = result.error || "Unable to save note.";
+                    return;
+                }
+
+                noteText.value = "";
+                await loadNotes();
+            } catch (error) {
+                message.textContent = "Server connection failed. Please try again.";
+            }
+        });
+
+        loadNotes();
+    </script>
+</body>
+</html>
